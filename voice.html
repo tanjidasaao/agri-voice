@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>কৃষি তথ্য জরিপ — বাংলা ভয়েস ইনপুট</title>
+<style>
+:root{font-family:"Noto Sans Bengali","Nirmala UI",Arial,sans-serif;color:#173b2e;background:#f1f8f4}
+*{box-sizing:border-box}body{margin:0;padding:22px}.panel{max-width:470px;margin:18px auto;background:#fff;border:1px solid #d4e7dc;border-radius:18px;padding:24px;box-shadow:0 8px 28px #174c3518}
+h1{font-size:22px;margin:0 0 8px;color:#086044}.sub{color:#61776c;font-size:14px;line-height:1.6}.prompt{margin:22px 0;padding:16px;background:#edf8f1;border-radius:12px;font-size:18px;line-height:1.6;min-height:86px}
+button{width:100%;border:0;border-radius:12px;padding:15px 18px;font-size:17px;font-weight:700;cursor:pointer;margin-top:10px}
+#start{background:#087c55;color:#fff}#stop{background:#eef4f0;color:#285a44}#close{background:#fff1ef;color:#9b3b32}
+.status{margin-top:15px;padding:12px;border-radius:10px;background:#f4f7f5;min-height:48px;line-height:1.5}.status.listening{background:#e5f7ed;color:#08734d}.status.error{background:#fff0ed;color:#a13d31}
+.note{font-size:12px;color:#718279;line-height:1.6;margin-top:16px}
+</style>
+</head>
+<body>
+<div class="panel">
+  <h1>🎙️ বাংলা ভয়েস ইনপুট</h1>
+  <div class="sub">কৃষি তথ্য জরিপ ও হালনাগাদ — নতুন কৃষক নিবন্ধন</div>
+  <div id="prompt" class="prompt">মূল ফরম থেকে ভয়েস নির্দেশনা আসার অপেক্ষায়…</div>
+  <button id="start" type="button">🎙️ কথা বলা শুরু করুন</button>
+  <button id="stop" type="button">■ শুনা বন্ধ করুন</button>
+  <button id="close" type="button">উইন্ডো বন্ধ করুন</button>
+  <div id="status" class="status">প্রথমবার Chrome চাইলে মাইক্রোফোনের অনুমতি দিন।</div>
+  <div class="note">কথা শেষ হলে শনাক্ত করা লেখা মূল কৃষক নিবন্ধন ফরমে পাঠানো হবে। সংরক্ষণের আগে মূল ফরমে তথ্য যাচাই করুন।</div>
+</div>
+<script>
+(function(){
+  const promptEl=document.getElementById('prompt'),statusEl=document.getElementById('status');
+  const startBtn=document.getElementById('start'),stopBtn=document.getElementById('stop'),closeBtn=document.getElementById('close');
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  let parentOrigin='',session='',mode='',recognition=null,finished=false;
+  function setStatus(text,type){statusEl.textContent=text;statusEl.className='status'+(type?' '+type:'');}
+  function send(type,payload){if(window.opener&&!window.opener.closed&&parentOrigin)window.opener.postMessage(Object.assign({type,session},payload||{}),parentOrigin);}
+  function stop(){if(recognition){try{recognition.onend=null;recognition.stop();}catch(e){}recognition=null;}startBtn.disabled=false;}
+  function begin(){
+    if(!SR){setStatus('এই Chrome-এ Speech Recognition পাওয়া যাচ্ছে না। Chrome আপডেট করুন।','error');send('AGRI_VOICE_ERROR',{message:'এই ব্রাউজারে Speech Recognition সমর্থিত নয়।'});return;}
+    stop();finished=false;const rec=new SR();recognition=rec;rec.lang='bn-BD';rec.continuous=false;rec.interimResults=true;rec.maxAlternatives=1;
+    let finalText='';
+    rec.onstart=()=>{startBtn.disabled=true;setStatus('শুনছি… স্পষ্টভাবে বাংলায় বলুন।','listening');};
+    rec.onresult=e=>{let interim='';for(let i=e.resultIndex;i<e.results.length;i++){const t=e.results[i][0].transcript;if(e.results[i].isFinal)finalText+=t+' ';else interim+=t;}if(interim)setStatus('শুনছি: '+interim,'listening');};
+    rec.onerror=e=>{
+      const map={'not-allowed':'Chrome ভয়েস শনাক্তকরণে অনুমতি দেয়নি। Microphone Allow আছে কি না দেখুন।','service-not-allowed':'Chrome-এর Speech Recognition সেবা এই পেজে অনুমোদিত নয়।','no-speech':'কোনো কথা শোনা যায়নি। আবার চেষ্টা করুন।','network':'ইন্টারনেট বা ভয়েস সার্ভিসে সমস্যা হয়েছে।','audio-capture':'মাইক্রোফোন থেকে শব্দ পাওয়া যাচ্ছে না।'};
+      setStatus(map[e.error]||('ভয়েস সমস্যা: '+e.error),'error');send('AGRI_VOICE_ERROR',{message:map[e.error]||('ভয়েস সমস্যা: '+e.error)});
+    };
+    rec.onend=()=>{recognition=null;startBtn.disabled=false;if(finalText.trim()){setStatus('লেখা মূল ফরমে পাঠানো হচ্ছে…','listening');send('AGRI_VOICE_RESULT',{text:finalText.trim()});}else if(!statusEl.classList.contains('error'))setStatus('কথা শনাক্ত হয়নি। আবার চেষ্টা করুন।','error');};
+    try{rec.start();}catch(e){recognition=null;startBtn.disabled=false;setStatus('ভয়েস চালু করা যায়নি: '+e.message,'error');}
+  }
+  startBtn.addEventListener('click',begin);
+  stopBtn.addEventListener('click',()=>{stop();setStatus('শোনা বন্ধ। আবার শুরু করতে বোতাম চাপুন।');});
+  closeBtn.addEventListener('click',()=>{stop();send('AGRI_VOICE_CANCEL');window.close();});
+  window.addEventListener('message',e=>{
+    if(e.source!==window.opener)return;
+    if(!/^https:\/\/(script\.google\.com|script\.googleusercontent\.com)$/.test(e.origin))return;
+    const d=e.data||{};
+    if(d.type==='AGRI_VOICE_START'){
+      parentOrigin=e.origin;session=d.session||'';mode=d.mode||'';promptEl.textContent=d.prompt||'বাংলায় বলুন';setStatus('শুরু করতে “কথা বলা শুরু করুন” চাপুন।');
+    }else if(!parentOrigin||e.origin!==parentOrigin||d.session!==session)return;
+    if(d.type==='AGRI_VOICE_PROMPT'){promptEl.textContent=d.prompt||'বাংলায় বলুন';setStatus('শুরু করতে মাইক্রোফোন বোতাম চাপুন।');startBtn.disabled=false;}
+    if(d.type==='AGRI_VOICE_FINISH'){promptEl.textContent=d.prompt||'সম্পন্ন';setStatus('আপনি এই উইন্ডো বন্ধ করতে পারেন。');startBtn.disabled=true;}
+    if(d.type==='AGRI_VOICE_STOP'){stop();setStatus('মূল ফরম থেকে ভয়েস বন্ধ করা হয়েছে।');}
+  });
+  if(window.opener&&!window.opener.closed)window.opener.postMessage({type:'AGRI_VOICE_READY'},'*');
+  else{setStatus('এই পেজটি মূল কৃষক নিবন্ধন ফরম থেকে খুলুন।','error');startBtn.disabled=true;}
+})();
+</script>
+</body>
+</html>
