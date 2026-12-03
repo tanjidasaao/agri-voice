@@ -27,29 +27,173 @@ button{width:100%;border:0;border-radius:12px;padding:15px 18px;font-size:17px;f
 </div>
 <script>
 (function(){
-  const promptEl=document.getElementById('prompt'),statusEl=document.getElementById('status');
-  const startBtn=document.getElementById('start'),stopBtn=document.getElementById('stop'),closeBtn=document.getElementById('close');
+  const promptEl=document.getElementById('prompt');
+  const statusEl=document.getElementById('status');
+  const startBtn=document.getElementById('start');
+  const stopBtn=document.getElementById('stop');
+  const closeBtn=document.getElementById('close');
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-  let parentOrigin='',session='',mode='',recognition=null,finished=false;
-  function setStatus(text,type){statusEl.textContent=text;statusEl.className='status'+(type?' '+type:'');}
-  function send(type,payload){if(window.opener&&!window.opener.closed&&parentOrigin)window.opener.postMessage(Object.assign({type,session},payload||{}),parentOrigin);}
-  function stop(){if(recognition){try{recognition.onend=null;recognition.stop();}catch(e){}recognition=null;}startBtn.disabled=false;}
-  function begin(){
-    if(!SR){setStatus('এই Chrome-এ Speech Recognition পাওয়া যাচ্ছে না। Chrome আপডেট করুন।','error');send('AGRI_VOICE_ERROR',{message:'এই ব্রাউজারে Speech Recognition সমর্থিত নয়।'});return;}
-    stop();finished=false;const rec=new SR();recognition=rec;rec.lang='bn-BD';rec.continuous=false;rec.interimResults=true;rec.maxAlternatives=1;
-    let finalText='';
-    rec.onstart=()=>{startBtn.disabled=true;setStatus('শুনছি… স্পষ্টভাবে বাংলায় বলুন।','listening');};
-    rec.onresult=e=>{let interim='';for(let i=e.resultIndex;i<e.results.length;i++){const t=e.results[i][0].transcript;if(e.results[i].isFinal)finalText+=t+' ';else interim+=t;}if(interim)setStatus('শুনছি: '+interim,'listening');};
-    rec.onerror=e=>{
-      const map={'not-allowed':'Chrome ভয়েস শনাক্তকরণে অনুমতি দেয়নি। Microphone Allow আছে কি না দেখুন।','service-not-allowed':'Chrome-এর Speech Recognition সেবা এই পেজে অনুমোদিত নয়।','no-speech':'কোনো কথা শোনা যায়নি। আবার চেষ্টা করুন।','network':'ইন্টারনেট বা ভয়েস সার্ভিসে সমস্যা হয়েছে।','audio-capture':'মাইক্রোফোন থেকে শব্দ পাওয়া যাচ্ছে না।'};
-      setStatus(map[e.error]||('ভয়েস সমস্যা: '+e.error),'error');send('AGRI_VOICE_ERROR',{message:map[e.error]||('ভয়েস সমস্যা: '+e.error)});
-    };
-    rec.onend=()=>{recognition=null;startBtn.disabled=false;if(finalText.trim()){setStatus('লেখা মূল ফরমে পাঠানো হচ্ছে…','listening');send('AGRI_VOICE_RESULT',{text:finalText.trim()});}else if(!statusEl.classList.contains('error'))setStatus('কথা শনাক্ত হয়নি। আবার চেষ্টা করুন।','error');};
-    try{rec.start();}catch(e){recognition=null;startBtn.disabled=false;setStatus('ভয়েস চালু করা যায়নি: '+e.message,'error');}
+
+  let parentOrigin='',session='',mode='',recognition=null;
+  let listening=false,manualStop=false,completed=false;
+  let finalText='',interimText='',silenceTimer=null,restartTimer=null;
+
+  const QUIET_WAIT_MS=8000;       // শেষ কথা শনাক্ত হওয়ার পর ৮ সেকেন্ড অপেক্ষা
+  const RESTART_WAIT_MS=650;      // Chrome নিজে শুনা থামালে আবার চালু
+  function setStatus(text,type){
+    statusEl.textContent=text;
+    statusEl.className='status'+(type?' '+type:'');
   }
+  function send(type,payload){
+    if(window.opener&&!window.opener.closed&&parentOrigin){
+      window.opener.postMessage(Object.assign({type,session},payload||{}),parentOrigin);
+    }
+  }
+  function clearTimers(){
+    if(silenceTimer){clearTimeout(silenceTimer);silenceTimer=null;}
+    if(restartTimer){clearTimeout(restartTimer);restartTimer=null;}
+  }
+  function collectedText(){
+    return (finalText+' '+interimText).replace(/\s+/g,' ').trim();
+  }
+  function sendCollectedText(){
+    const text=collectedText();
+    if(!text)return false;
+    completed=true;
+    manualStop=true;
+    listening=false;
+    clearTimers();
+    const old=recognition;
+    recognition=null;
+    if(old){try{old.stop();}catch(e){}}
+    startBtn.disabled=false;
+    setStatus('লেখা মূল ফরমে পাঠানো হচ্ছে…','listening');
+    send('AGRI_VOICE_RESULT',{text});
+    return true;
+  }
+  function scheduleFinish(){
+    if(silenceTimer)clearTimeout(silenceTimer);
+    silenceTimer=setTimeout(()=>{
+      silenceTimer=null;
+      if(collectedText())sendCollectedText();
+    },QUIET_WAIT_MS);
+  }
+  function stopListening(sendText){
+    manualStop=true;
+    listening=false;
+    clearTimers();
+    const old=recognition;
+    recognition=null;
+    if(old){try{old.stop();}catch(e){}}
+    startBtn.disabled=false;
+    if(sendText&&collectedText()){
+      completed=true;
+      setStatus('লেখা মূল ফরমে পাঠানো হচ্ছে…','listening');
+      send('AGRI_VOICE_RESULT',{text:collectedText()});
+    }else{
+      setStatus('শোনা বন্ধ। আবার শুরু করতে বোতাম চাপুন।');
+    }
+  }
+  function begin(){
+    if(!SR){
+      setStatus('এই Chrome-এ Speech Recognition পাওয়া যাচ্ছে না। Chrome আপডেট করুন।','error');
+      send('AGRI_VOICE_ERROR',{message:'এই ব্রাউজারে Speech Recognition সমর্থিত নয়।'});
+      return;
+    }
+    clearTimers();
+    if(recognition){try{recognition.onend=null;recognition.stop();}catch(e){}}
+    recognition=null;
+    finalText='';
+    interimText='';
+    manualStop=false;
+    completed=false;
+    listening=true;
+    startBtn.disabled=true;
+    startRecognition();
+  }
+  function startRecognition(){
+    if(!listening||manualStop||completed)return;
+    const rec=new SR();
+    recognition=rec;
+    rec.lang='bn-BD';
+    rec.continuous=true;
+    rec.interimResults=true;
+    rec.maxAlternatives=1;
+
+    rec.onstart=()=>{
+      if(recognition!==rec)return;
+      startBtn.disabled=true;
+      setStatus('মনোযোগ দিয়ে শুনছি… ধীরে ধীরে বলুন, মাঝখানে বিরতি নিতে পারেন।','listening');
+    };
+    rec.onresult=e=>{
+      if(recognition!==rec||completed)return;
+      let newFinal='',newInterim='';
+      for(let i=e.resultIndex;i<e.results.length;i++){
+        const t=e.results[i][0].transcript;
+        if(e.results[i].isFinal)newFinal+=t+' ';
+        else newInterim+=t+' ';
+      }
+      if(newFinal)finalText+=newFinal;
+      interimText=newInterim;
+      if(collectedText()){
+        setStatus('শুনছি: '+collectedText(),'listening');
+        // প্রতিবার নতুন শব্দ এলে অপেক্ষার সময় আবার শুরু হবে।
+        scheduleFinish();
+      }
+    };
+    rec.onerror=e=>{
+      if(recognition!==rec||manualStop||completed)return;
+      if(e.error==='no-speech'){
+        setStatus('এখনো শুনছি। ধীরে ধীরে বলুন…','listening');
+        return; // Chrome-এর onend হলে আবার শুনা শুরু হবে
+      }
+      const map={
+        'not-allowed':'Chrome মাইক্রোফোন ব্যবহারের অনুমতি দেয়নি। Microphone Allow আছে কি না দেখুন।',
+        'service-not-allowed':'Chrome-এর Speech Recognition সেবা এই পেজে অনুমোদিত নয়।',
+        'network':'ইন্টারনেট বা ভয়েস সার্ভিসে সমস্যা হয়েছে।',
+        'audio-capture':'মাইক্রোফোন থেকে শব্দ পাওয়া যাচ্ছে না।'
+      };
+      listening=false;
+      manualStop=true;
+      clearTimers();
+      startBtn.disabled=false;
+      setStatus(map[e.error]||('ভয়েস সমস্যা: '+e.error),'error');
+      send('AGRI_VOICE_ERROR',{message:map[e.error]||('ভয়েস সমস্যা: '+e.error)});
+    };
+    rec.onend=()=>{
+      if(recognition!==rec)return;
+      recognition=null;
+      if(listening&&!manualStop&&!completed){
+        // Chrome নীরবতার কারণে recognition বন্ধ করলেও ব্যবহারকারীর কথা শেষ ধরে নেব না।
+        restartTimer=setTimeout(()=>{
+          restartTimer=null;
+          if(listening&&!manualStop&&!completed)startRecognition();
+        },RESTART_WAIT_MS);
+      }else{
+        startBtn.disabled=false;
+      }
+    };
+    try{rec.start();}
+    catch(e){
+      if(recognition===rec)recognition=null;
+      if(listening&&!manualStop){
+        restartTimer=setTimeout(()=>{
+          restartTimer=null;
+          if(listening&&!manualStop&&!completed)startRecognition();
+        },RESTART_WAIT_MS);
+      }
+      setStatus('ভয়েস পুনরায় চালু করার চেষ্টা করছি…','listening');
+    }
+  }
+
   startBtn.addEventListener('click',begin);
-  stopBtn.addEventListener('click',()=>{stop();setStatus('শোনা বন্ধ। আবার শুরু করতে বোতাম চাপুন।');});
-  closeBtn.addEventListener('click',()=>{stop();send('AGRI_VOICE_CANCEL');window.close();});
+  stopBtn.addEventListener('click',()=>stopListening(true));
+  closeBtn.addEventListener('click',()=>{
+    stopListening(false);
+    send('AGRI_VOICE_CANCEL');
+    window.close();
+  });
+
   window.addEventListener('message',e=>{
     if(e.source!==window.opener)return;
     const originHost=new URL(e.origin).hostname.toLowerCase();
@@ -61,14 +205,31 @@ button{width:100%;border:0;border-radius:12px;padding:15px 18px;font-size:17px;f
     if(!allowedOrigin)return;
     const d=e.data||{};
     if(d.type==='AGRI_VOICE_START'){
-      parentOrigin=e.origin;session=d.session||'';mode=d.mode||'';promptEl.textContent=d.prompt||'বাংলায় বলুন';setStatus('শুরু করতে “কথা বলা শুরু করুন” চাপুন।');
+      parentOrigin=e.origin;
+      session=d.session||'';
+      mode=d.mode||'';
+      promptEl.textContent=d.prompt||'বাংলায় বলুন';
+      setStatus('শুরু করতে “কথা বলা শুরু করুন” চাপুন।');
       if(readyRetry){clearInterval(readyRetry);readyRetry=null;}
     }else if(!parentOrigin||e.origin!==parentOrigin||d.session!==session)return;
-    if(d.type==='AGRI_VOICE_PROMPT'){promptEl.textContent=d.prompt||'বাংলায় বলুন';setStatus('শুরু করতে মাইক্রোফোন বোতাম চাপুন।');startBtn.disabled=false;}
-    if(d.type==='AGRI_VOICE_FINISH'){promptEl.textContent=d.prompt||'সম্পন্ন';setStatus('আপনি এই উইন্ডো বন্ধ করতে পারেন。');startBtn.disabled=true;}
-    if(d.type==='AGRI_VOICE_STOP'){stop();setStatus('মূল ফরম থেকে ভয়েস বন্ধ করা হয়েছে।');}
+
+    if(d.type==='AGRI_VOICE_PROMPT'){
+      promptEl.textContent=d.prompt||'বাংলায় বলুন';
+      setStatus('শুরু করতে মাইক্রোফোন বোতাম চাপুন।');
+      startBtn.disabled=false;
+    }
+    if(d.type==='AGRI_VOICE_FINISH'){
+      promptEl.textContent=d.prompt||'সম্পন্ন';
+      stopListening(false);
+      setStatus('আপনি এই উইন্ডো বন্ধ করতে পারেন।');
+      startBtn.disabled=true;
+    }
+    if(d.type==='AGRI_VOICE_STOP'){
+      stopListening(false);
+      setStatus('মূল ফরম থেকে ভয়েস বন্ধ করা হয়েছে।');
+    }
   });
-  // মূল ফরমের READY বার্তা হারিয়ে গেলে পুনরায় পাঠান; START পেলেই retry বন্ধ হবে।
+
   let readyRetry=null;
   function announceReady(){
     if(window.opener&&!window.opener.closed){
