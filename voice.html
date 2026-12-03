@@ -12,6 +12,10 @@ button{width:100%;border:0;border-radius:12px;padding:15px 18px;font-size:17px;f
 #start{background:#087c55;color:#fff}#stop{background:#eef4f0;color:#285a44}#close{background:#fff1ef;color:#9b3b32}
 .status{margin-top:15px;padding:12px;border-radius:10px;background:#f4f7f5;min-height:48px;line-height:1.5}.status.listening{background:#e5f7ed;color:#08734d}.status.error{background:#fff0ed;color:#a13d31}
 .note{font-size:12px;color:#718279;line-height:1.6;margin-top:16px}
+.review{display:none;margin-top:14px;padding:12px;border:1px solid #b9ddc9;border-radius:12px;background:#f4fbf6}
+.review.show{display:block}.review label{display:block;font-weight:700;color:#086044;margin-bottom:8px}
+#recognizedText{width:100%;min-height:76px;resize:vertical;border:1px solid #c9ded2;border-radius:9px;padding:10px;font:inherit;font-size:16px;line-height:1.6;color:#173b2e;background:#fff}
+#apply{background:#087c55;color:#fff;margin-top:8px}#again{background:#eef4f0;color:#285a44;margin-top:8px}
 </style>
 </head>
 <body>
@@ -20,7 +24,13 @@ button{width:100%;border:0;border-radius:12px;padding:15px 18px;font-size:17px;f
   <div class="sub">কৃষি তথ্য জরিপ ও হালনাগাদ — নতুন কৃষক নিবন্ধন</div>
   <div id="prompt" class="prompt">মূল ফরম থেকে ভয়েস নির্দেশনা আসার অপেক্ষায়…</div>
   <button id="start" type="button">🎙️ কথা বলা শুরু করুন</button>
-  <button id="stop" type="button">■ শুনা বন্ধ করুন</button>
+  <button id="stop" type="button">■ শুনা বন্ধ করে যাচাই করুন</button>
+  <div id="review" class="review" aria-live="polite">
+    <label for="recognizedText">শনাক্ত করা তথ্য যাচাই করুন</label>
+    <textarea id="recognizedText" placeholder="আপনার বলা তথ্য এখানে দেখা যাবে"></textarea>
+    <button id="apply" type="button">✓ এই তথ্য ফরমে বসান</button>
+    <button id="again" type="button">↻ আবার বলুন</button>
+  </div>
   <button id="close" type="button">উইন্ডো বন্ধ করুন</button>
   <div id="status" class="status">প্রথমবার Chrome চাইলে মাইক্রোফোনের অনুমতি দিন।</div>
   <div class="note">কথা শেষ হলে শনাক্ত করা লেখা মূল কৃষক নিবন্ধন ফরমে পাঠানো হবে। সংরক্ষণের আগে মূল ফরমে তথ্য যাচাই করুন।</div>
@@ -32,6 +42,10 @@ button{width:100%;border:0;border-radius:12px;padding:15px 18px;font-size:17px;f
   const startBtn=document.getElementById('start');
   const stopBtn=document.getElementById('stop');
   const closeBtn=document.getElementById('close');
+  const reviewEl=document.getElementById('review');
+  const recognizedTextEl=document.getElementById('recognizedText');
+  const applyBtn=document.getElementById('apply');
+  const againBtn=document.getElementById('again');
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 
   let parentOrigin='',session='',mode='',recognition=null;
@@ -56,10 +70,12 @@ button{width:100%;border:0;border-radius:12px;padding:15px 18px;font-size:17px;f
   function collectedText(){
     return (finalText+' '+interimText).replace(/\s+/g,' ').trim();
   }
-  function sendCollectedText(){
+  function showReview(){
     const text=collectedText();
-    if(!text)return false;
-    completed=true;
+    if(!text){
+      setStatus('কোনো কথা শনাক্ত হয়নি। আবার চেষ্টা করুন।','error');
+      return false;
+    }
     manualStop=true;
     listening=false;
     clearTimers();
@@ -67,18 +83,32 @@ button{width:100%;border:0;border-radius:12px;padding:15px 18px;font-size:17px;f
     recognition=null;
     if(old){try{old.stop();}catch(e){}}
     startBtn.disabled=false;
-    setStatus('লেখা মূল ফরমে পাঠানো হচ্ছে…','listening');
-    send('AGRI_VOICE_RESULT',{text});
+    recognizedTextEl.value=text;
+    reviewEl.classList.add('show');
+    setStatus('তথ্য শনাক্ত হয়েছে। ফরমে পাঠানোর আগে লেখাটি যাচাই করুন।','listening');
+    applyBtn.focus();
     return true;
+  }
+  function applyReviewedText(){
+    const text=recognizedTextEl.value.replace(/\s+/g,' ').trim();
+    if(!text){setStatus('ফরমে পাঠানোর মতো কোনো তথ্য নেই।','error');return;}
+    completed=true;
+    manualStop=true;
+    listening=false;
+    clearTimers();
+    setStatus('যাচাইকৃত তথ্য মূল ফরমে পাঠানো হচ্ছে…','listening');
+    send('AGRI_VOICE_RESULT',{text});
+    applyBtn.disabled=true;
+    startBtn.disabled=true;
   }
   function scheduleFinish(){
     if(silenceTimer)clearTimeout(silenceTimer);
     silenceTimer=setTimeout(()=>{
       silenceTimer=null;
-      if(collectedText())sendCollectedText();
+      if(collectedText())showReview();
     },QUIET_WAIT_MS);
   }
-  function stopListening(sendText){
+  function stopListening(showResult){
     manualStop=true;
     listening=false;
     clearTimers();
@@ -86,13 +116,8 @@ button{width:100%;border:0;border-radius:12px;padding:15px 18px;font-size:17px;f
     recognition=null;
     if(old){try{old.stop();}catch(e){}}
     startBtn.disabled=false;
-    if(sendText&&collectedText()){
-      completed=true;
-      setStatus('লেখা মূল ফরমে পাঠানো হচ্ছে…','listening');
-      send('AGRI_VOICE_RESULT',{text:collectedText()});
-    }else{
-      setStatus('শোনা বন্ধ। আবার শুরু করতে বোতাম চাপুন।');
-    }
+    if(showResult&&collectedText())showReview();
+    else if(!showResult)setStatus('শোনা বন্ধ। আবার শুরু করতে বোতাম চাপুন।');
   }
   function begin(){
     if(!SR){
@@ -107,6 +132,9 @@ button{width:100%;border:0;border-radius:12px;padding:15px 18px;font-size:17px;f
     interimText='';
     manualStop=false;
     completed=false;
+    reviewEl.classList.remove('show');
+    recognizedTextEl.value='';
+    applyBtn.disabled=false;
     listening=true;
     startBtn.disabled=true;
     startRecognition();
@@ -188,6 +216,8 @@ button{width:100%;border:0;border-radius:12px;padding:15px 18px;font-size:17px;f
 
   startBtn.addEventListener('click',begin);
   stopBtn.addEventListener('click',()=>stopListening(true));
+  applyBtn.addEventListener('click',applyReviewedText);
+  againBtn.addEventListener('click',()=>{reviewEl.classList.remove('show');begin();});
   closeBtn.addEventListener('click',()=>{
     stopListening(false);
     send('AGRI_VOICE_CANCEL');
