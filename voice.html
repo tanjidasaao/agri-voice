@@ -52,7 +52,13 @@ button{width:100%;border:0;border-radius:12px;padding:15px 18px;font-size:17px;f
   closeBtn.addEventListener('click',()=>{stop();send('AGRI_VOICE_CANCEL');window.close();});
   window.addEventListener('message',e=>{
     if(e.source!==window.opener)return;
-    if(!/^https:\/\/(script\.google\.com|(?:[a-z0-9-]+\.)*script\.googleusercontent\.com)$/.test(e.origin))return;
+    const originHost=new URL(e.origin).hostname.toLowerCase();
+    const allowedOrigin=e.origin.startsWith('https://')&&(
+      originHost==='script.google.com'||
+      originHost.endsWith('.script.googleusercontent.com')||
+      originHost.endsWith('-script.googleusercontent.com')
+    );
+    if(!allowedOrigin)return;
     const d=e.data||{};
     if(d.type==='AGRI_VOICE_START'){
       parentOrigin=e.origin;session=d.session||'';mode=d.mode||'';promptEl.textContent=d.prompt||'বাংলায় বলুন';setStatus('শুরু করতে “কথা বলা শুরু করুন” চাপুন।');
@@ -83,4 +89,3 @@ button{width:100%;border:0;border-radius:12px;padding:15px 18px;font-size:17px;f
 </script>
 </body>
 </html>
-
