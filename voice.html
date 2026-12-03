@@ -56,14 +56,31 @@ button{width:100%;border:0;border-radius:12px;padding:15px 18px;font-size:17px;f
     const d=e.data||{};
     if(d.type==='AGRI_VOICE_START'){
       parentOrigin=e.origin;session=d.session||'';mode=d.mode||'';promptEl.textContent=d.prompt||'বাংলায় বলুন';setStatus('শুরু করতে “কথা বলা শুরু করুন” চাপুন।');
+      if(readyRetry){clearInterval(readyRetry);readyRetry=null;}
     }else if(!parentOrigin||e.origin!==parentOrigin||d.session!==session)return;
     if(d.type==='AGRI_VOICE_PROMPT'){promptEl.textContent=d.prompt||'বাংলায় বলুন';setStatus('শুরু করতে মাইক্রোফোন বোতাম চাপুন।');startBtn.disabled=false;}
     if(d.type==='AGRI_VOICE_FINISH'){promptEl.textContent=d.prompt||'সম্পন্ন';setStatus('আপনি এই উইন্ডো বন্ধ করতে পারেন。');startBtn.disabled=true;}
     if(d.type==='AGRI_VOICE_STOP'){stop();setStatus('মূল ফরম থেকে ভয়েস বন্ধ করা হয়েছে।');}
   });
-  if(window.opener&&!window.opener.closed)window.opener.postMessage({type:'AGRI_VOICE_READY'},'*');
-  else{setStatus('এই পেজটি মূল কৃষক নিবন্ধন ফরম থেকে খুলুন।','error');startBtn.disabled=true;}
+  // মূল ফরমের READY বার্তা হারিয়ে গেলে পুনরায় পাঠান; START পেলেই retry বন্ধ হবে।
+  let readyRetry=null;
+  function announceReady(){
+    if(window.opener&&!window.opener.closed){
+      try{window.opener.postMessage({type:'AGRI_VOICE_READY'},'*');}
+      catch(e){setStatus('মূল ফরমের সঙ্গে সংযোগ করা যাচ্ছে না।','error');}
+    }else{
+      setStatus('এই পেজটি মূল কৃষক নিবন্ধন ফরম থেকে খুলুন।','error');
+      startBtn.disabled=true;
+      if(readyRetry){clearInterval(readyRetry);readyRetry=null;}
+    }
+  }
+  announceReady();
+  readyRetry=setInterval(()=>{
+    if(parentOrigin){clearInterval(readyRetry);readyRetry=null;return;}
+    announceReady();
+  },700);
 })();
 </script>
 </body>
 </html>
+
