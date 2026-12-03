@@ -5,271 +5,154 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>কৃষি তথ্য জরিপ — বাংলা ভয়েস ইনপুট</title>
 <style>
-:root{font-family:"Noto Sans Bengali","Nirmala UI",Arial,sans-serif;color:#173b2e;background:#f1f8f4}
-*{box-sizing:border-box}body{margin:0;padding:22px}.panel{max-width:470px;margin:18px auto;background:#fff;border:1px solid #d4e7dc;border-radius:18px;padding:24px;box-shadow:0 8px 28px #174c3518}
-h1{font-size:22px;margin:0 0 8px;color:#086044}.sub{color:#61776c;font-size:14px;line-height:1.6}.prompt{margin:22px 0;padding:16px;background:#edf8f1;border-radius:12px;font-size:18px;line-height:1.6;min-height:86px}
-button{width:100%;border:0;border-radius:12px;padding:15px 18px;font-size:17px;font-weight:700;cursor:pointer;margin-top:10px}
-#start{background:#087c55;color:#fff}#stop{background:#eef4f0;color:#285a44}#close{background:#fff1ef;color:#9b3b32}
-.status{margin-top:15px;padding:12px;border-radius:10px;background:#f4f7f5;min-height:48px;line-height:1.5}.status.listening{background:#e5f7ed;color:#08734d}.status.error{background:#fff0ed;color:#a13d31}
-.note{font-size:12px;color:#718279;line-height:1.6;margin-top:16px}
-.review{display:none;margin-top:14px;padding:12px;border:1px solid #b9ddc9;border-radius:12px;background:#f4fbf6}
-.review.show{display:block}.review label{display:block;font-weight:700;color:#086044;margin-bottom:8px}
-#recognizedText{width:100%;min-height:76px;resize:vertical;border:1px solid #c9ded2;border-radius:9px;padding:10px;font:inherit;font-size:16px;line-height:1.6;color:#173b2e;background:#fff}
-#apply{background:#087c55;color:#fff;margin-top:8px}#again{background:#eef4f0;color:#285a44;margin-top:8px}
+:root{font-family:"Noto Sans Bengali","Nirmala UI",Arial,sans-serif;color:#173b2e;background:#eff8f3}
+*{box-sizing:border-box}body{margin:0;padding:18px;background:#eff8f3}
+.panel{max-width:500px;margin:12px auto;background:#fff;border:1px solid #d4e7dc;border-radius:18px;padding:22px;box-shadow:0 8px 28px #174c3518}
+h1{font-size:23px;margin:0 0 7px;color:#086044}.sub{color:#61776c;font-size:13px;line-height:1.6}
+.prompt{margin:18px 0;padding:15px;background:#edf8f1;border-radius:12px;font-size:18px;line-height:1.65;min-height:78px}
+button{border:0;border-radius:10px;padding:12px 15px;font:inherit;font-size:15px;font-weight:700;cursor:pointer}
+button:disabled{opacity:.45;cursor:not-allowed}
+.actions{display:flex;flex-wrap:wrap;gap:8px}.actions button{flex:1 1 135px}
+#start,#apply{background:#087c55;color:#fff}#stop{background:#eef4f0;color:#285a44}#close{background:#fff1ef;color:#9b3b32}
+.status{margin-top:13px;padding:12px;border-radius:10px;background:#f4f7f5;min-height:48px;line-height:1.55;font-size:14px}
+.status.listening{background:#e5f7ed;color:#08734d}.status.error{background:#fff0ed;color:#a13d31}
+#recognizedText{width:100%;min-height:120px;resize:vertical;border:1px solid #c9ded2;border-radius:9px;padding:11px;font:inherit;font-size:16px;line-height:1.65;color:#173b2e;background:#fff;margin-top:12px}
+.note{font-size:12px;color:#718279;line-height:1.6;margin-top:14px}
+@media(max-width:520px){body{padding:8px}.panel{padding:15px;margin:5px auto}h1{font-size:20px}.prompt{font-size:16px}}
 </style>
 </head>
 <body>
-<div class="panel">
+<main class="panel">
   <h1>🎙️ বাংলা ভয়েস ইনপুট</h1>
   <div class="sub">কৃষি তথ্য জরিপ ও হালনাগাদ — নতুন কৃষক নিবন্ধন</div>
-  <div id="prompt" class="prompt">মূল ফরম থেকে ভয়েস নির্দেশনা আসার অপেক্ষায়…</div>
-  <button id="start" type="button">🎙️ কথা বলা শুরু করুন</button>
-  <button id="stop" type="button">■ শুনা বন্ধ করে যাচাই করুন</button>
-  <div id="review" class="review" aria-live="polite">
-    <label for="recognizedText">শনাক্ত করা তথ্য যাচাই করুন</label>
-    <textarea id="recognizedText" placeholder="আপনার বলা তথ্য এখানে দেখা যাবে"></textarea>
-    <button id="apply" type="button">✓ এই তথ্য ফরমে বসান</button>
-    <button id="again" type="button">↻ আবার বলুন</button>
+  <div id="prompt" class="prompt">মূল কৃষক নিবন্ধন ফরমের নির্দেশনার অপেক্ষায়…</div>
+  <div class="actions">
+    <button id="start" type="button">🎙️ কথা বলা শুরু করুন</button>
+    <button id="stop" type="button" disabled>■ শোনা বন্ধ</button>
   </div>
-  <button id="close" type="button">উইন্ডো বন্ধ করুন</button>
-  <div id="status" class="status">প্রথমবার Chrome চাইলে মাইক্রোফোনের অনুমতি দিন।</div>
-  <div class="note">কথা শেষ হলে শনাক্ত করা লেখা মূল কৃষক নিবন্ধন ফরমে পাঠানো হবে। সংরক্ষণের আগে মূল ফরমে তথ্য যাচাই করুন।</div>
-</div>
+  <textarea id="recognizedText" placeholder="আপনার বলা কথা এখানে দেখা যাবে। প্রয়োজনে সংশোধন করুন…"></textarea>
+  <div class="actions">
+    <button id="apply" type="button">✓ যাচাই করে ফরমে বসান</button>
+    <button id="close" type="button">✕ উইন্ডো বন্ধ করুন</button>
+  </div>
+  <div id="status" class="status">মূল ফরম থেকে সংযোগ স্থাপনের অপেক্ষায়…</div>
+  <div class="note">ধীরে ধীরে বলুন। মাঝখানে বিরতি নিতে পারেন। কথা শেষ হলে “শোনা বন্ধ” চাপুন, লেখা যাচাই করে ফরমে পাঠান। এই উইন্ডো বন্ধ না করা পর্যন্ত এটি আলাদা থাকবে।</div>
+</main>
 <script>
 (function(){
   const promptEl=document.getElementById('prompt');
   const statusEl=document.getElementById('status');
   const startBtn=document.getElementById('start');
   const stopBtn=document.getElementById('stop');
-  const closeBtn=document.getElementById('close');
-  const reviewEl=document.getElementById('review');
-  const recognizedTextEl=document.getElementById('recognizedText');
   const applyBtn=document.getElementById('apply');
-  const againBtn=document.getElementById('again');
+  const closeBtn=document.getElementById('close');
+  const textEl=document.getElementById('recognizedText');
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-
-  let parentOrigin='',session='',mode='',recognition=null;
-  let listening=false,manualStop=false,completed=false;
-  let finalText='',interimText='',silenceTimer=null,restartTimer=null;
-
-  const QUIET_WAIT_MS=8000;       // শেষ কথা শনাক্ত হওয়ার পর ৮ সেকেন্ড অপেক্ষা
-  const RESTART_WAIT_MS=650;      // Chrome নিজে শুনা থামালে আবার চালু
-  function setStatus(text,type){
-    statusEl.textContent=text;
-    statusEl.className='status'+(type?' '+type:'');
-  }
-  function send(type,payload){
-    if(parentOrigin){
-      window.parent.postMessage(Object.assign({type,session},payload||{}),parentOrigin);
+  let openerOrigin='',mode='single',field='',recognition=null,listening=false,manualStop=false;
+  let finalText='',interimText='',restartTimer=null,configured=false;
+  function status(message,type){statusEl.textContent=message;statusEl.className='status'+(type?' '+type:'');}
+  function send(type,data){
+    if(window.opener&&!window.opener.closed&&openerOrigin){
+      window.opener.postMessage(Object.assign({type},data||{}),openerOrigin);
     }
   }
-  function clearTimers(){
-    if(silenceTimer){clearTimeout(silenceTimer);silenceTimer=null;}
-    if(restartTimer){clearTimeout(restartTimer);restartTimer=null;}
+  function clearRestart(){if(restartTimer){clearTimeout(restartTimer);restartTimer=null;}}
+  function updateText(){textEl.value=(finalText+' '+interimText).replace(/\s+/g,' ').trim();}
+  function stop(showStatus){
+    listening=false;manualStop=true;clearRestart();
+    const old=recognition;recognition=null;
+    if(old){old.onend=null;try{old.stop();}catch(e){}}
+    startBtn.disabled=false;stopBtn.disabled=true;
+    if(showStatus){updateText();status(textEl.value?'শোনা বন্ধ হয়েছে। লেখা যাচাই করুন।':'কোনো কথা শনাক্ত হয়নি। আবার চেষ্টা করুন।',textEl.value?'':'error');}
   }
-  function collectedText(){
-    return (finalText+' '+interimText).replace(/\s+/g,' ').trim();
+  function start(){
+    if(!SR){status('এই Chrome-এ Speech Recognition পাওয়া যাচ্ছে না। Chrome আপডেট করুন।','error');return;}
+    if(listening)return;
+    clearRestart();finalText='';interimText='';textEl.value='';manualStop=false;listening=true;
+    startBtn.disabled=true;stopBtn.disabled=false;status('মাইক্রোফোন চালু হচ্ছে…','listening');
+    runRecognition();
   }
-  function showReview(){
-    const text=collectedText();
-    if(!text){
-      setStatus('কোনো কথা শনাক্ত হয়নি। আবার চেষ্টা করুন।','error');
-      return false;
-    }
-    manualStop=true;
-    listening=false;
-    clearTimers();
-    const old=recognition;
-    recognition=null;
-    if(old){try{old.stop();}catch(e){}}
-    startBtn.disabled=false;
-    recognizedTextEl.value=text;
-    reviewEl.classList.add('show');
-    setStatus('তথ্য শনাক্ত হয়েছে। ফরমে পাঠানোর আগে লেখাটি যাচাই করুন।','listening');
-    applyBtn.focus();
-    return true;
-  }
-  function applyReviewedText(){
-    const text=recognizedTextEl.value.replace(/\s+/g,' ').trim();
-    if(!text){setStatus('ফরমে পাঠানোর মতো কোনো তথ্য নেই।','error');return;}
-    completed=true;
-    manualStop=true;
-    listening=false;
-    clearTimers();
-    setStatus('যাচাইকৃত তথ্য মূল ফরমে পাঠানো হচ্ছে…','listening');
-    send('AGRI_VOICE_RESULT',{text});
-    applyBtn.disabled=true;
-    startBtn.disabled=true;
-  }
-  function scheduleFinish(){
-    if(silenceTimer)clearTimeout(silenceTimer);
-    silenceTimer=setTimeout(()=>{
-      silenceTimer=null;
-      if(collectedText())showReview();
-    },QUIET_WAIT_MS);
-  }
-  function stopListening(showResult){
-    manualStop=true;
-    listening=false;
-    clearTimers();
-    const old=recognition;
-    recognition=null;
-    if(old){try{old.stop();}catch(e){}}
-    startBtn.disabled=false;
-    if(showResult&&collectedText())showReview();
-    else if(!showResult)setStatus('শোনা বন্ধ। আবার শুরু করতে বোতাম চাপুন।');
-  }
-  function begin(){
-    if(!SR){
-      setStatus('এই Chrome-এ Speech Recognition পাওয়া যাচ্ছে না। Chrome আপডেট করুন।','error');
-      send('AGRI_VOICE_ERROR',{message:'এই ব্রাউজারে Speech Recognition সমর্থিত নয়।'});
-      return;
-    }
-    clearTimers();
-    if(recognition){try{recognition.onend=null;recognition.stop();}catch(e){}}
-    recognition=null;
-    finalText='';
-    interimText='';
-    manualStop=false;
-    completed=false;
-    reviewEl.classList.remove('show');
-    recognizedTextEl.value='';
-    applyBtn.disabled=false;
-    listening=true;
-    startBtn.disabled=true;
-    startRecognition();
-  }
-  function startRecognition(){
-    if(!listening||manualStop||completed)return;
-    const rec=new SR();
-    recognition=rec;
-    rec.lang='bn-BD';
-    rec.continuous=true;
-    rec.interimResults=true;
-    rec.maxAlternatives=1;
-
-    rec.onstart=()=>{
-      if(recognition!==rec)return;
-      startBtn.disabled=true;
-      setStatus('মনোযোগ দিয়ে শুনছি… ধীরে ধীরে বলুন, মাঝখানে বিরতি নিতে পারেন।','listening');
-    };
+  function runRecognition(){
+    if(!listening||manualStop)return;
+    const rec=new SR();recognition=rec;
+    rec.lang='bn-BD';rec.continuous=true;rec.interimResults=true;rec.maxAlternatives=1;
+    rec.onstart=()=>{if(recognition===rec)status('মনোযোগ দিয়ে শুনছি… ধীরে ধীরে বলুন। মাঝখানে বিরতি নিতে পারেন।','listening');};
     rec.onresult=e=>{
-      if(recognition!==rec||completed)return;
-      let newFinal='',newInterim='';
+      if(recognition!==rec)return;
+      let freshFinal='',freshInterim='';
       for(let i=e.resultIndex;i<e.results.length;i++){
-        const t=e.results[i][0].transcript;
-        if(e.results[i].isFinal)newFinal+=t+' ';
-        else newInterim+=t+' ';
+        const t=e.results[i][0]&&e.results[i][0].transcript||'';
+        if(e.results[i].isFinal)freshFinal+=t+' ';else freshInterim+=t;
       }
-      if(newFinal)finalText+=newFinal;
-      interimText=newInterim;
-      if(collectedText()){
-        setStatus('শুনছি: '+collectedText(),'listening');
-        // প্রতিবার নতুন শব্দ এলে অপেক্ষার সময় আবার শুরু হবে।
-        scheduleFinish();
-      }
+      if(freshFinal)finalText+=freshFinal;
+      interimText=freshInterim;updateText();
+      status('শুনছি: '+(interimText||finalText).trim(),'listening');
     };
     rec.onerror=e=>{
-      if(recognition!==rec||manualStop||completed)return;
-      if(e.error==='no-speech'){
-        setStatus('এখনো শুনছি। ধীরে ধীরে বলুন…','listening');
-        return; // Chrome-এর onend হলে আবার শুনা শুরু হবে
-      }
-      const map={
-        'not-allowed':'Chrome মাইক্রোফোন ব্যবহারের অনুমতি দেয়নি। Microphone Allow আছে কি না দেখুন।',
-        'service-not-allowed':'Chrome-এর Speech Recognition সেবা এই পেজে অনুমোদিত নয়।',
-        'network':'ইন্টারনেট বা ভয়েস সার্ভিসে সমস্যা হয়েছে।',
-        'audio-capture':'মাইক্রোফোন থেকে শব্দ পাওয়া যাচ্ছে না।'
+      if(recognition!==rec)return;
+      if(e.error==='no-speech'){status('কোনো কথা শোনা যায়নি। চালু রেখেছি—ধীরে বলুন।','listening');return;}
+      const messages={
+        'not-allowed':'এই ভয়েস উইন্ডোর জন্য Chrome মাইক্রোফোন অনুমতি দেয়নি। ঠিকানা বারের 🔒 আইকন থেকে Microphone → Allow করে পৃষ্ঠা রিফ্রেশ করুন।',
+        'service-not-allowed':'Chrome Speech Recognition সেবা অনুমতি দেয়নি। Chrome আপডেট করে আবার চেষ্টা করুন।',
+        'network':'ইন্টারনেট বা ভয়েস শনাক্তকরণ সেবায় সমস্যা হয়েছে।',
+        'audio-capture':'মাইক্রোফোন থেকে শব্দ পাওয়া যাচ্ছে না। Windows-এর Input device পরীক্ষা করুন।'
       };
-      listening=false;
-      manualStop=true;
-      clearTimers();
-      startBtn.disabled=false;
-      setStatus(map[e.error]||('ভয়েস সমস্যা: '+e.error),'error');
-      send('AGRI_VOICE_ERROR',{message:map[e.error]||('ভয়েস সমস্যা: '+e.error)});
+      listening=false;manualStop=true;clearRestart();recognition=null;
+      startBtn.disabled=false;stopBtn.disabled=true;
+      status(messages[e.error]||('ভয়েস সমস্যা: '+e.error),'error');
+      send('AGRI_VOICE_STATUS',{message:statusEl.textContent,error:true});
     };
     rec.onend=()=>{
       if(recognition!==rec)return;
       recognition=null;
-      if(listening&&!manualStop&&!completed){
-        // Chrome নীরবতার কারণে recognition বন্ধ করলেও ব্যবহারকারীর কথা শেষ ধরে নেব না।
-        restartTimer=setTimeout(()=>{
-          restartTimer=null;
-          if(listening&&!manualStop&&!completed)startRecognition();
-        },RESTART_WAIT_MS);
-      }else{
-        startBtn.disabled=false;
-      }
+      if(listening&&!manualStop){
+        restartTimer=setTimeout(()=>{restartTimer=null;if(listening&&!manualStop)runRecognition();},700);
+      }else{startBtn.disabled=false;stopBtn.disabled=true;}
     };
     try{rec.start();}
     catch(e){
-      if(recognition===rec)recognition=null;
-      if(listening&&!manualStop){
-        restartTimer=setTimeout(()=>{
-          restartTimer=null;
-          if(listening&&!manualStop&&!completed)startRecognition();
-        },RESTART_WAIT_MS);
-      }
-      setStatus('ভয়েস পুনরায় চালু করার চেষ্টা করছি…','listening');
+      recognition=null;
+      if(listening&&!manualStop)restartTimer=setTimeout(()=>{restartTimer=null;if(listening&&!manualStop)runRecognition();},700);
+      status('ভয়েস চালু রাখার চেষ্টা করছি…','listening');
     }
   }
-
-  startBtn.addEventListener('click',begin);
-  stopBtn.addEventListener('click',()=>stopListening(true));
-  applyBtn.addEventListener('click',applyReviewedText);
-  againBtn.addEventListener('click',()=>{reviewEl.classList.remove('show');begin();});
+  startBtn.addEventListener('click',start);
+  stopBtn.addEventListener('click',()=>stop(true));
+  applyBtn.addEventListener('click',()=>{
+    if(listening)stop(false);
+    const value=textEl.value.replace(/\s+/g,' ').trim();
+    if(!value){status('ফরমে পাঠানোর মতো কোনো লেখা নেই। আগে কথা বলুন।','error');return;}
+    send('AGRI_VOICE_RESULT',{text:value,mode,field});
+    status('তথ্য মূল ফরমে পাঠানো হয়েছে। প্রয়োজন হলে পরের ঘরের জন্য আবার বলুন।','listening');
+    finalText='';interimText='';textEl.value='';
+  });
   closeBtn.addEventListener('click',()=>{
-    stopListening(false);
-    send('AGRI_VOICE_CANCEL');
-    // এমবেডেড প্যানেল বন্ধ করার অনুরোধ মূল অ্যাপ গ্রহণ করে iframe লুকাবে।
+    stop(false);send('AGRI_VOICE_CANCEL');window.close();
+    status('উইন্ডো বন্ধ করা যায়নি। Chrome-এর উইন্ডো বন্ধ করুন।');
   });
-
   window.addEventListener('message',e=>{
-    if(e.source!==window.parent)return;
-    const originHost=new URL(e.origin).hostname.toLowerCase();
-    const allowedOrigin=e.origin.startsWith('https://')&&(
-      originHost==='script.google.com'||
-      originHost.endsWith('.script.googleusercontent.com')||
-      originHost.endsWith('-script.googleusercontent.com')
-    );
-    if(!allowedOrigin)return;
+    if(e.source!==window.opener)return;
+    const host=new URL(e.origin).hostname.toLowerCase();
+    const allowed=e.origin.startsWith('https://')&&(host==='script.google.com'||host.endsWith('.script.googleusercontent.com')||host.endsWith('-script.googleusercontent.com'));
+    if(!allowed)return;
+    openerOrigin=e.origin;
     const d=e.data||{};
-    if(d.type==='AGRI_VOICE_START'){
-      parentOrigin=e.origin;
-      session=d.session||'';
-      mode=d.mode||'';
-      promptEl.textContent=d.prompt||'বাংলায় বলুন';
-      setStatus('শুরু করতে “কথা বলা শুরু করুন” চাপুন।');
-      if(readyRetry){clearInterval(readyRetry);readyRetry=null;}
-    }else if(!parentOrigin||e.origin!==parentOrigin||d.session!==session)return;
-
-    if(d.type==='AGRI_VOICE_PROMPT'){
-      promptEl.textContent=d.prompt||'বাংলায় বলুন';
-      setStatus('শুরু করতে মাইক্রোফোন বোতাম চাপুন।');
-      startBtn.disabled=false;
-    }
-    if(d.type==='AGRI_VOICE_FINISH'){
-      promptEl.textContent=d.prompt||'সম্পন্ন';
-      stopListening(false);
-      setStatus('আপনি এই উইন্ডো বন্ধ করতে পারেন।');
-      startBtn.disabled=true;
-    }
-    if(d.type==='AGRI_VOICE_STOP'){
-      stopListening(false);
-      setStatus('মূল ফরম থেকে ভয়েস বন্ধ করা হয়েছে।');
+    if(d.type==='AGRI_VOICE_CONFIG'){
+      mode=d.mode||'single';field=d.field||'';
+      promptEl.textContent=d.prompt||'বাংলায় ধীরে ধীরে বলুন।';
+      configured=true;status('মূল ফরমের সঙ্গে সংযোগ হয়েছে। কথা বলা শুরু করুন।');
+      if(listening)stop(false);
+    }else if(d.type==='AGRI_VOICE_STOP'){
+      stop(true);
     }
   });
-
-  let readyRetry=null;
-  function announceReady(){
-    try{window.parent.postMessage({type:'AGRI_VOICE_READY'},'*');}
-    catch(e){setStatus('মূল ফরমের সঙ্গে সংযোগ করা যাচ্ছে না।','error');}
+  if(!SR){startBtn.disabled=true;status('এই Chrome-এ Speech Recognition পাওয়া যাচ্ছে না। Chrome আপডেট করুন।','error');}
+  if(!window.opener){status('এই উইন্ডোটি মূল কৃষি তথ্য জরিপ অ্যাপ থেকে খুলুন।');}
+  else{
+    // opener-এর origin জানা না থাকায় READY বার্তা * দিয়ে পাঠানো হয়; মূল অ্যাপ source যাচাই করে।
+    const ping=()=>{try{window.opener.postMessage({type:'AGRI_VOICE_READY'},'*');}catch(e){}};
+    ping();let tries=0;const timer=setInterval(()=>{ping();if(configured||++tries>40)clearInterval(timer);},500);
   }
-  announceReady();
-  readyRetry=setInterval(()=>{
-    if(parentOrigin){clearInterval(readyRetry);readyRetry=null;return;}
-    announceReady();
-  },700);
 })();
 </script>
 </body>
