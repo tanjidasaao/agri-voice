@@ -59,8 +59,8 @@ button{width:100%;border:0;border-radius:12px;padding:15px 18px;font-size:17px;f
     statusEl.className='status'+(type?' '+type:'');
   }
   function send(type,payload){
-    if(window.opener&&!window.opener.closed&&parentOrigin){
-      window.opener.postMessage(Object.assign({type,session},payload||{}),parentOrigin);
+    if(parentOrigin){
+      window.parent.postMessage(Object.assign({type,session},payload||{}),parentOrigin);
     }
   }
   function clearTimers(){
@@ -221,11 +221,11 @@ button{width:100%;border:0;border-radius:12px;padding:15px 18px;font-size:17px;f
   closeBtn.addEventListener('click',()=>{
     stopListening(false);
     send('AGRI_VOICE_CANCEL');
-    window.close();
+    // এমবেডেড প্যানেল বন্ধ করার অনুরোধ মূল অ্যাপ গ্রহণ করে iframe লুকাবে।
   });
 
   window.addEventListener('message',e=>{
-    if(e.source!==window.opener)return;
+    if(e.source!==window.parent)return;
     const originHost=new URL(e.origin).hostname.toLowerCase();
     const allowedOrigin=e.origin.startsWith('https://')&&(
       originHost==='script.google.com'||
@@ -262,14 +262,8 @@ button{width:100%;border:0;border-radius:12px;padding:15px 18px;font-size:17px;f
 
   let readyRetry=null;
   function announceReady(){
-    if(window.opener&&!window.opener.closed){
-      try{window.opener.postMessage({type:'AGRI_VOICE_READY'},'*');}
-      catch(e){setStatus('মূল ফরমের সঙ্গে সংযোগ করা যাচ্ছে না।','error');}
-    }else{
-      setStatus('এই পেজটি মূল কৃষক নিবন্ধন ফরম থেকে খুলুন।','error');
-      startBtn.disabled=true;
-      if(readyRetry){clearInterval(readyRetry);readyRetry=null;}
-    }
+    try{window.parent.postMessage({type:'AGRI_VOICE_READY'},'*');}
+    catch(e){setStatus('মূল ফরমের সঙ্গে সংযোগ করা যাচ্ছে না।','error');}
   }
   announceReady();
   readyRetry=setInterval(()=>{
